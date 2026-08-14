@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>左风 · 右雷 · 可以随心意而动</title>
+    <!-- 引入 gifler -->
+    <script src="gifler.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0b0e1a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', system-ui, monospace;
+        }
+        .game-wrapper {
+            background: #1a1f2f;
+            padding: 20px 20px 25px;
+            border-radius: 32px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 800px;
+            height: 600px;
+            border-radius: 20px;
+            background: #101520;
+            box-shadow: inset 0 0 0 1px #3d455c;
+            cursor: none;
+        }
+
+        /* ===== 新 UI 条 ===== */
+        .ui-bar {
+            width: 100%;
+            margin: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #141b2b;
+            padding: 8px 16px;
+            border-radius: 60px;
+            border: 1px solid #2f3a58;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+            flex-wrap: wrap;
+        }
+
+        /* 第一行：四个方向信号灯 + 重置按钮 */
+        .signal-group {
+            display: flex;
+            gap: 16px;
+        }
+        .signal {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #1f2740;
+            border: 2px solid #2f3a5a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #5a6a8a;
+            transition: all 0.2s ease;
+            box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.4);
+        }
+        .signal.on {
+            background: #f5e97b;
+            border-color: #ffe066;
+            color: #1a1f2f;
+            box-shadow: 0 0 20px #f5e97b88, inset 0 -3px 0 #b3972b;
+            transform: scale(1.05);
+        }
+        /* 每个方向单独颜色倾向（仅在亮起时加强） */
+        .signal.on.up    { background: #7ecfff; border-color: #4ab0ff; box-shadow: 0 0 24px #4ab0ffaa; }
+        .signal.on.down  { background: #ff9f7c; border-color: #ff7a4a; box-shadow: 0 0 24px #ff7a4aaa; }
+        .signal.on.left  { background: #a8e6a8; border-color: #6cd06c; box-shadow: 0 0 24px #6cd06caa; }
+        .signal.on.right { background: #ffb3c6; border-color: #ff7a9e; box-shadow: 0 0 24px #ff7a9eaa; }
+
+        /* 第二行：血条（矩形） + 状态信息 */
+        .health-row {
+            flex: 1;
+            min-width: 120px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .health-bar-bg {
+            flex: 1;
+            height: 20px;
+            background: #1e253e;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid #3a4563;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        .health-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #6bcb6b, #b3e6b3);
+            border-radius: 30px;
+            transition: width 0.2s ease;
+        }
+        .health-text {
+            color: #b9c8f0;
+            font-weight: 600;
+            font-size: 15px;
+            min-width: 48px;
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+
+        /* 容器改为 flex 布局 */
+        .game-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 40px;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 侧边分数样式 */
+        .side-score {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px 20px;
+            min-width: 100px;
+            transition: all 0.3s ease;
+        }
+
+        .side-score:hover {
+            border-color: #4a5a7a;
+            transform: translateY(-2px);
+        }
+
+        .side-score .score-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+            line-height: 1;
+        }
+
+        .side-score .score-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #f5e97b;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+            text-shadow: 0 0 20px rgba(245, 233, 123, 0.15);
+            min-width: 80px;
+            text-align: center;
+        }
+
+        /* 右侧分数用不同颜色 */
+        .right-score .score-number {
+            color: #7ecfff;
+            text-shadow: 0 0 20px rgba(126, 207, 255, 0.15);
+        }
+
+        /* 分数标签（可选小字） */
+        .score-label-text {
+            color: #6a7a9a;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 4px;
+        }
+
+        /* 响应式 - 小屏幕隐藏侧边分数或调整大小 */
+        @media (max-width: 1100px) {
+            .side-score {
+                padding: 20px 15px;
+                min-width: 70px;
+            }
+            .side-score .score-number {
+                font-size: 24px;
+                min-width: 60px;
+            }
+            .side-score .score-icon {
+                font-size: 28px;
+            }
+            .game-container {
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .side-score {
+                display: none; /* 小屏幕隐藏，可改为显示在UI条内 */
+            }
+            .game-container {
+                gap: 0;
+            }
+        }
+
+        /* 分数变动时的动画 */
+        .side-score .score-number.pop {
+            animation: scorePop 0.3s ease;
+        }
+
+        @keyframes scorePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); color: #FFD700; }
+            100% { transform: scale(1); }
+        }
+
+        /* 响应式 */
+        @media (max-width: 860px) {
+            canvas { width: 100%; height: auto; aspect-ratio: 4/3; }
+            .signal { width: 36px; height: 36px; font-size: 18px; }
+            .signal-group { gap: 10px; }
+            .health-row { flex-wrap: wrap; }
+        }
+
+        /* 新增上传区域样式 */
+        .upload-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 14, 26, 0.92);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            transition: opacity 0.5s;
+        }
+        .upload-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1; /* 添加这一行 */
+        }
+        .upload-box {
+            background: #1a1f2f;
+            border: 2px dashed #3d4866;
+            border-radius: 20px;
+            padding: 50px 60px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            max-width: 500px;
+        }
+        .upload-box:hover {
+            border-color: #7f9be0;
+            background: #1f2640;
+        }
+        .upload-box.dragover {
+            border-color: #4FC3F7;
+            background: #1a2a4a;
+            box-shadow: 0 0 40px rgba(79, 195, 247, 0.15);
+        }
+        .upload-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        .upload-box h2 {
+            color: #f5e97b;
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        .upload-box p {
+            color: #b9c8f0;
+            margin: 4px 0;
+        }
+        .upload-hint {
+            font-size: 13px;
+            color: #6a7a9a;
+        }
+        .upload-box input[type="file"] {
+            display: none;
+        }
+        .upload-status {
+            margin-top: 16px;
+            color: #b9c8f0;
+        }
+        .progress-bar {
+            width: 300px;
+            height: 6px;
+            background: #262e44;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 12px auto 0;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4FC3F7, #FFD740);
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+
+        .status-msg {
+            color: #f0b3b3;
+            font-weight: 400;
+            font-size: 14px;
+            background: #2a1f2f;
+            padding: 4px 18px;
+            border-radius: 40px;
+            border: 1px solid #7a4a5a;
+        }
+        .status-msg.success {
+            color: #8bc34a;
+            border-color: #4caf50;
+            background: #1f2a1f;
+        }
+
+    </style>
+
+</head>
+<body>
+
+
+<!-- 上传覆盖层 -->
+<div class="upload-overlay" id="uploadOverlay">
+    <div class="upload-box" id="uploadBox">
+            <div class="upload-icon">🎵</div>
+            <h2>上传你的音乐</h2>
+            <p>拖拽或点击选择 MP3 / WAV 文件</p>
+            <p class="upload-hint">支持 MP3, WAV, OGG, FLAC</p>
+            <input type="file" id="fileInput" accept="audio/*">
+            <div class="upload-status" id="uploadStatus">
+                <div id="statusText">等待上传...</div>
+                <div class="progress-bar" id="progressBar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+        </div>
+</div>
+
+
+<div class="game-container">
+    <div class="side-score left-score">
+        <span class="score-icon">🏆</span>
+        <span class="score-number" id="scoreDisplay">0</span>
+    </div>
+
+    <div class="game-wrapper">
+
+    <!-- 新 UI 条 -->
+    <div class="ui-bar">
+        <!-- 第一行：四个信号灯 + 重置 -->
+        <div class="signal-group">
+                <div class="signal up"    data-dir="up">⬆</div>
+                <div class="signal down"  data-dir="down">⬇</div>
+                <div class="signal left"  data-dir="left">⬅</div>
+                <div class="signal right" data-dir="right">➡</div>
+            </div>
+
+        <!-- 第二行：血条 + 状态 -->
+        <div class="health-row">
+            <div class="health-bar-bg">
+                <div class="health-bar-fill" id="healthFill" style="width:100%"></div>
+            </div>
+            <span class="health-text" id="livesDisplay">100</span>
+        </div>
+    </div>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+</div>
+    <div class="side-score right-score">
+        <span class="score-icon">🏆</span>
+        <span class="score-number" id="scoreDisplay1">0</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const API_URL = 'http://localhost:5000/api/analyze';
+        let isAnalyzing = false;
+
+        // DOM 元素
+        const uploadOverlay = document.getElementById('uploadOverlay');
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('fileInput');
+        const statusText = document.getElementById('statusText');
+        const progressFill = document.getElementById('progressFill');
+
+
+
+        // ==================== 画布 & 上下文 ====================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = 800, H = 600;
+
+        // ==================== UI 元素 ====================
+        const signals = document.querySelectorAll('.signal');
+        const healthFill = document.getElementById('healthFill');
+        const livesDisplay = document.getElementById('livesDisplay');
+
+
+        // ==================== 固定参数 ====================
+        const PLAYER_VISUAL_SIZE = 128;   // 显示尺寸 (适合 600x600)
+        const PLAYER_SPEED = 3.6;
+        const WIND_PUSH_SPEED = 3.8;
+        const INVINCIBLE_FRAMES = 45;
+        const KNOCKBACK_FORCE = 12;
+        const SCREEN_SHAKE_DURATION = 12;
+        const SCREEN_SHAKE_INTENSITY = 6;
+
+        // 预加载玩家图片
+        const playerImg = new Image();
+        playerImg.src = 'hshou.png';
+        let playerGifCanvas = null;
+
+        gifler('player.gif').get((anim) => {
+            playerGifCanvas = document.createElement('canvas');
+            playerGifCanvas.width = PLAYER_VISUAL_SIZE;
+            playerGifCanvas.height = PLAYER_VISUAL_SIZE;
+            anim.animateInCanvas(playerGifCanvas); // gifler 会自动在这里播放
+        });
+
+        // ==================== 游戏状态 ====================
+        let game = {
+            running: false,
+            over: false,
+            score: 0,
+            lives: 100,
+            invincible: 0,
+            player: { x: 400, y: 300, vx: 0, vy: 0 },
+            obstacles: [],
+            windActive: false,
+            windDirection: { dx: 0, dy: 0 },
+            windTimer: 0,
+            windCount: 0,
+            nextDir: { dx: 0, dy: -1 },
+            musicTime: 0,
+            lastTimestamp: 0,
+            loopCount: 0,
+            spawnTimer: 0,
+            spawnInterval: 22,
+            baseSpawnInterval: 22,
+            screenShake: 0,
+            flashRed: 0,
+            edgeGlow: 0,
+            floatingTexts: [],
+            particles: [],
+            danmakuCount: 0,
+            totalDistance: 0,
+            lastY: 300,
+            triggerSchedule: [],
+            nextTriggerIndex: 0,
+            musicStartOffset: 0,
+            windSpeedMultiplier: 1.0,  // 新增
+            windEvents: [],            // 新增
+            windEventIndex: 0,         // 新增
+        };
+        const DIRS = [
+            { dx: 0, dy: -1 },
+            { dx: 0, dy: 1 },
+            { dx: -1, dy: 0 },
+            { dx: 1, dy: 0 }
+        ];
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+        let audioCtx = null;
+        let audioBuffer = null;
+        let sourceNode = null;
+        let gainNode = null;
+        let startTime = 0;
+        let audioReady = false;
+        let audioLoaded = false;
+
+
+        // 拖拽上传
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('dragover');
+        });
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('dragover');
+        });
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // 点击上传
+        uploadBox.addEventListener('click', () => {
+            if (!isAnalyzing) {
+                fileInput.click();
+            }
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function rand(min, max) { return Math.random() * (max - min) + min; }
+        function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+        // ==================== 双路弹幕配置管理器====================
+        class DualFluxManager {
+            constructor(chart) {
+                this.harmonicConfigs = chart.harmonic_spawn_configs || [];
+                this.percussiveConfigs = chart.percussive_spawn_configs || [];
+                this.harmonicIndex = 0;
+                this.percussiveIndex = 0;
+
+                this.currentHarmonicFlux = 0;
+                this.currentPercussiveFlux = 0;
+                this.frameCounter = 0;
+            }
+
+            updateFlux(elapsed) {
+                while (this.harmonicIndex < this.harmonicConfigs.length) {
+                    const config = this.harmonicConfigs[this.harmonicIndex];
+                    if (elapsed >= config.time) {
+                        this.currentHarmonicFlux = config.flux || 0;
+                        this.harmonicIndex++;
+                    } else {
+                        break;
+                    }
+                }
+
+                while (this.percussiveIndex < this.percussiveConfigs.length) {
+                    const config = this.percussiveConfigs[this.percussiveIndex];
+                    if (elapsed >= config.time) {
+                        this.currentPercussiveFlux = config.flux || 0;
+                        this.percussiveIndex++;
+                    } else {
+                        break;
+                    }
+                }
+
+                return {
+                    harmonic: this.currentHarmonicFlux,
+                    percussive: this.currentPercussiveFlux
+                };
+            }
+
+            getSpawnCounts() {
+                this.frameCounter++;
+
+                const avgFlux = (this.currentHarmonicFlux + this.currentPercussiveFlux) / 2;
+                const baseInterval = Math.max(4, Math.floor(12 - avgFlux * 8));
+
+                let harmonicCount = 0;
+                let percussiveCount = 0;
+
+                // 每 baseInterval 帧生成一次
+                if (this.frameCounter % baseInterval === 0) {
+                    // 数量：1-3 个，随 flux 变化
+                    harmonicCount = Math.max(1, Math.min(3, Math.floor(1 + this.currentHarmonicFlux * 2)));
+                    percussiveCount = Math.max(1, Math.min(3, Math.floor(1 + this.currentPercussiveFlux * 2)));
+
+                    // 重置计数器防止累积
+                    this.frameCounter = 0;
+                }
+
+                return {
+                    harmonic: harmonicCount,
+                    percussive: percussiveCount
+                };
+            }
+        }
+
+        function updateSignals(dx, dy) {
+            // 先全部熄灭
+            signals.forEach(s => s.classList.remove('on'));
+            // 找到匹配的方向点亮
+            let dirKey = '';
+            if (dx === 0 && dy === -1) dirKey = 'up';
+            else if (dx === 0 && dy === 1) dirKey = 'down';
+            else if (dx === -1 && dy === 0) dirKey = 'left';
+            else if (dx === 1 && dy === 0) dirKey = 'right';
+            if (dirKey) {
+                const el = document.querySelector(`.signal.${dirKey}`);
+                if (el) el.classList.add('on');
+            }
+        }
+
+        function updateHealthUI() {
+            const pct = Math.max(0, Math.min(100, game.lives));
+            healthFill.style.width = pct + '%';
+            livesDisplay.textContent = Math.floor(pct);
+            // 颜色随血量变化
+            if (pct > 60) {
+                healthFill.style.background = 'linear-gradient(90deg, #6bcb6b, #b3e6b3)';
+            } else if (pct > 30) {
+                healthFill.style.background = 'linear-gradient(90deg, #f5b36b, #f5d06b)';
+            } else {
+                healthFill.style.background = 'linear-gradient(90deg, #f56b6b, #f5a06b)';
+            }
+        }
+
+        // ==================== 粒子系统 ====================
+        async function handleFile(file) {
+            if (isAnalyzing) return;
+
+            // 检查文件类型
+            const validTypes = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/flac', 'audio/mp3'];
+            if (!validTypes.includes(file.type) && !file.name.match(/\.(mp3|wav|ogg|flac)$/i)) {
+                statusText.textContent = '❌ 请上传音频文件 (MP3/WAV/OGG/FLAC)';
+                return;
+            }
+
+            isAnalyzing = true;
+            uploadBox.style.cursor = 'default';
+            statusText.textContent = '⏳ 上传中...';
+            progressFill.style.width = '30%';
+
+            try {
+                // 上传文件到后端
+                const formData = new FormData();
+                formData.append('audio', file);
+
+                progressFill.style.width = '50%';
+                statusText.textContent = '⏳ 分析中... (约 5-15 秒)';
+
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                progressFill.style.width = '80%';
+                statusText.textContent = '⏳ 生成谱面...';
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || '分析失败');
+                }
+
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || '未知错误');
+                }
+
+                progressFill.style.width = '100%';
+                statusText.textContent = '✅ 分析完成！加载中...';
+
+                // 加载谱面和音频
+                await loadChartFromData(data);
+
+                // 隐藏上传界面
+                setTimeout(() => {
+                    uploadOverlay.classList.add('hidden');
+                }, 500);
+
+                // 启动游戏
+                startGameWithAudio(data);
+
+            } catch (error) {
+                statusText.textContent = `❌ ${error.message}`;
+                progressFill.style.width = '0%';
+                console.error('上传失败:', error);
+            } finally {
+                isAnalyzing = false;
+                uploadBox.style.cursor = 'pointer';
+            }
+        }
+
+        // ==================== 加载谱面数据 ====================
+        function loadChartFromData(data) {
+            const chart = data.chart;
+            game.windEvents = chart.wind_events;
+            game.windEventIndex = 0;
+            game.loopCount = 0;
+
+            // 初始化双路弹幕管理器
+            dualFluxManager = new DualFluxManager(chart);
+            return chart;
+        }
+
+        // ==================== 启动游戏 ====================
+        function startGameWithAudio(data) {
+            // 解码音频 base64
+            const audioBase64 = data.audio_base64;
+            const binaryString = atob(audioBase64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+
+            // 创建 AudioContext 并解码
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            audioCtx.decodeAudioData(bytes.buffer).then((buffer) => {
+                audioBuffer = buffer;
+                audioLoaded = true;
+                audioReady = true;
+
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(e => console.log('需要用户交互'));
+                }
+
+                resetGame();
+                playAudio();
+            }).catch((err) => {
+                console.error('音频解码失败:', err);
+                resetGame();
+            });
+        }
+        function applyWindEvent(event) {
+            if (game.over || !game.running) return;
+
+            const dir = event.direction;
+            const durationFrames = Math.floor(event.duration * 60);
+            const speedMult = event.speed_multiplier || 1.0;
+
+            // 应用风
+            game.windDirection = { dx: dir[0], dy: dir[1] };
+            game.windTimer = Math.min(durationFrames, 600);
+            game.windActive = true;
+            game.windSpeedMultiplier = speedMult;
+
+            // ✅ 添加：同步更新 nextDir
+            game.nextDir = { dx: dir[0], dy: dir[1] };
+            updateNextDirUI();  // 立即更新UI
+
+            // 特效...
+            triggerEdgeGlow();
+            const cx = game.player.x + PLAYER_VISUAL_SIZE/2;
+            const cy = game.player.y + PLAYER_VISUAL_SIZE/2;
+            spawnBoostCyclone(cx, cy);
+
+            // 显示风信息
+            const dirEmoji = dir[0] === 0 && dir[1] === -1 ? '⬆️' :
+                dir[0] === 0 && dir[1] === 1 ? '⬇️' :
+                    dir[0] === -1 && dir[1] === 0 ? '⬅️' : '➡️';
+
+            const dirDisplay = document.getElementById('nextDirDisplay');
+            if (dirDisplay) {
+                dirDisplay.textContent = dirEmoji;
+            }
+        }
+
+        function spawnParticles(x, y, count, color, speed, life) {
+            for (let i = 0; i < count; i++) {
+                const angle = rand(0, Math.PI * 2);
+                const spd = rand(0.5, speed);
+                game.particles.push({
+                    x: x, y: y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    life: life || 30,
+                    maxLife: life || 30,
+                    color: color || '#ffffff',
+                    size: rand(2, 6)
+                });
+            }
+        }
+
+        function updateParticles() {
+            for (let i = game.particles.length - 1; i >= 0; i--) {
+                const p = game.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.96;
+                p.vy *= 0.96;
+                p.life--;
+                if (p.life <= 0) game.particles.splice(i, 1);
+            }
+        }
+
+        function drawParticles() {
+            for (const p of game.particles) {
+                const alpha = p.life / p.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+        }
+
+        // ==================== 飘字系统 ====================
+        function spawnFloatingText(text, x, y, color, size = 28) {
+            game.floatingTexts.push({
+                text, x, y,
+                vy: -1.5,
+                life: 90,
+                maxLife: 90,
+                color,
+                size
+            });
+        }
+
+        function updateFloatingTexts() {
+            for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = game.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.vy *= 0.98;
+                ft.life--;
+                if (ft.life <= 0) game.floatingTexts.splice(i, 1);
+            }
+        }
+
+        function drawFloatingTexts() {
+            for (const ft of game.floatingTexts) {
+                const alpha = Math.min(1, ft.life / 30);
+                const scale = 1 + (1 - ft.life / ft.maxLife) * 0.3;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = ft.color;
+                ctx.font = `bold ${Math.floor(ft.size * scale)}px "Segoe UI", system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = ft.color;
+                ctx.shadowBlur = 20;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        // ==================== 屏幕效果 ====================
+        function triggerScreenShake() {
+            game.screenShake = SCREEN_SHAKE_DURATION;
+        }
+
+        function triggerFlashRed() {
+            game.flashRed = 10;
+        }
+
+        function triggerEdgeGlow() {
+            game.edgeGlow = 1.0;
+        }
+
+        // ==================== 重置游戏 ====================
+        function resetGame() {
+            game.running = true;
+            game.over = false;
+            game.lives = 100;
+            game.score = 0;
+            game.invincible = 0;
+            game.player.x = 400;
+            game.player.y = 300;
+            game.player.vx = 0;
+            game.player.vy = 0;
+            game.obstacles = [];
+            game.windActive = false;
+            game.windTimer = 0;
+            game.windCount = 0;
+            game.spawnTimer = 0;
+            game.spawnInterval = game.baseSpawnInterval;
+            game.screenShake = 0;
+            game.flashRed = 0;
+            game.edgeGlow = 0;
+            game.floatingTexts = [];
+            game.particles = [];
+            game.danmakuCount = 0;
+            game.totalDistance = 0;
+            game.lastY = 300;
+
+            camera.x = 0;
+            camera.y = 0;
+
+            game.windEventIndex = 0;
+            game.musicStartOffset = 0;
+
+            const idx = randInt(0, 3);
+            game.nextDir = { ...DIRS[idx] };
+            updateNextDirUI();
+
+            if (audioReady && audioBuffer) {
+                playAudio();
+            }
+            updateUI();
+        }
+
+        // ==================== 音频播放 ====================
+        function playAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(e => console.log('需要用户交互'));
+            }
+            if (sourceNode) {
+                try { sourceNode.stop(); } catch(e) {}
+                try { sourceNode.disconnect(); } catch(e) {}
+            }
+
+            sourceNode = audioCtx.createBufferSource();
+            sourceNode.buffer = audioBuffer;
+            gainNode = audioCtx.createGain();
+            gainNode.gain.value = 0.5;
+            sourceNode.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            sourceNode.loop = true;
+            startTime = audioCtx.currentTime;
+            game.musicTime = 0;
+            sourceNode.start(0);
+            audioReady = true;
+            game.running = true;
+            game.over = false;
+            game.triggerIndex = 0;
+        }
+
+        // ==================== 风向UI ====================
+        function updateNextDirUI() {
+            const d = game.nextDir;
+            for (let i = 0; i < DIRS.length; i++) {
+                if (DIRS[i].dx === d.dx && DIRS[i].dy === d.dy) {
+                    updateSignals(d.dx, d.dy)
+                    break;
+                }
+            }
+        }
+
+
+        // ==================== 逼真的闪电电弧生成 ====================
+        function generateLightningArc(x1, y1, x2, y2, segments, displacement) {
+            const points = [{ x: x1, y: y1 }];
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            for (let i = 1; i < segments; i++) {
+                const t = i / segments;
+                const baseX = x1 + dx * t;
+                const baseY = y1 + dy * t;
+                const offset = (Math.random() - 0.5) * displacement * (1 - Math.abs(t - 0.5) * 2);
+                points.push({
+                    x: baseX + nx * offset,
+                    y: baseY + ny * offset
+                });
+            }
+            points.push({ x: x2, y: y2 });
+            return points;
+        }
+
+        function spawnHarmonicDanmaku(count = 1) {
+            // 生成闪电电弧 (由谐波驱动)
+            for (let i = 0; i < count; i++) {
+                const p = game.player;
+                const centerX = p.x + PLAYER_VISUAL_SIZE / 2;
+                const centerY = p.y + PLAYER_VISUAL_SIZE / 2;
+
+                const startX = camera.x + rand(50, W - 50);
+                const startY = camera.y - 100;
+                const targetX = centerX + rand(-200, 200);
+                const targetY = centerY + rand(50, 300);
+                const segments = randInt(12, 20);
+                const displacement = rand(30, 80);
+                const arcPoints = generateLightningArc(startX, startY, targetX, targetY, segments, displacement);
+
+                game.obstacles.push({
+                    type: 'lightning_arc',
+                    x: startX,
+                    y: startY,
+                    arcPoints: arcPoints,
+                    targetX: targetX,
+                    targetY: targetY,
+                    progress: 0,
+                    speed: rand(0.008, 0.018),
+                    life: 200,
+                    maxLife: 200,
+                    width: rand(2, 4),
+                    branchCount: randInt(2, 5),
+                    branches: [],
+                    color: '#4da6ff',
+                    glow: '#80ccff',
+                    size: 14,
+                    hitRadius: 12
+                });
+            }
+        }
+
+        function spawnPercussiveDanmaku(count = 1) {
+            // 生成球状闪电 (由打击乐驱动)
+            for (let i = 0; i < count; i++) {
+                const spawnX = camera.x + rand(50, W - 50);
+                const spawnY = camera.y + rand(50, H - 50);
+                const angle = rand(0, Math.PI * 2);
+                const speed = rand(0.8, 2.5);
+
+                game.obstacles.push({
+                    type: 'ball_lightning',
+                    x: spawnX,
+                    y: spawnY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    baseVx: Math.cos(angle) * speed,
+                    baseVy: Math.sin(angle) * speed,
+                    radius: rand(8, 16),
+                    life: 400,
+                    maxLife: 400,
+                    pulsePhase: rand(0, Math.PI * 2),
+                    tentacles: [],
+                    trail: [],
+                    wanderTimer: 0,
+                    wanderInterval: randInt(30, 80),
+                    color: '#ffaa33',
+                    glow: '#ffdd66',
+                    size: 20,
+                    hitRadius: 14
+                });
+            }
+        }
+
+
+        // 生成增益旋风特效
+        function spawnBoostCyclone(x, y) {
+            const colors = ['#FFD700', '#FFC107', '#FFAB00', '#FFE082', '#FFF176'];
+            const time = Date.now() / 300; // 使用当前时间作为相位
+
+            // 第一层：外围旋转粒子（模仿风特效的外圈）
+            for (let i = 0; i < 30; i++) {
+                const angle = i / 30 * Math.PI * 2 + time * 0.5;
+                const radius = 40 + Math.sin(time + i * 0.5) * 20 + 10;
+                const speed = 1.5 + Math.sin(time + i) * 0.5;
+
+                game.particles.push({
+                    x: x + Math.cos(angle) * radius,
+                    y: y + Math.sin(angle) * radius,
+                    vx: -Math.sin(angle) * speed + Math.cos(angle) * 0.3,
+                    vy: Math.cos(angle) * speed + Math.sin(angle) * 0.3,
+                    life: rand(10, 15),
+                    maxLife: 70,
+                    color: colors[randInt(0, colors.length - 1)],
+                    size: rand(10, 20),
+                });
+            }
+
+            // 第二层：内圈紧密粒子（模仿风特效的内圈）
+            for (let r = 5; r < 50; r += 4) {
+                const angle = r / 8 + time * 0.7;
+                const speed = 0.8 + r / 50;
+
+                game.particles.push({
+                    x: x + Math.cos(angle) * r,
+                    y: y + Math.sin(angle) * r,
+                    vx: -Math.sin(angle) * speed * 0.8,
+                    vy: Math.cos(angle) * speed * 0.8,
+                    life: rand(15, 20),
+                    maxLife: 60,
+                    color: '#FFE082',
+                    size: rand(5, 10),
+                });
+            }
+
+        }
+
+        // ==================== 更新弹幕 ====================
+        function updateDanmaku() {
+            const p = game.player;
+            const centerX = p.x + PLAYER_VISUAL_SIZE / 2;
+            const centerY = p.y + PLAYER_VISUAL_SIZE / 2;
+
+            for (let i = game.obstacles.length - 1; i >= 0; i--) {
+                const o = game.obstacles[i];
+                const MAX_DIST = 1200;
+                const dx = o.x - p.x;
+                const dy = o.y - p.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > MAX_DIST) {
+                    game.obstacles.splice(i, 1);
+                    continue;
+                }
+
+                // ---- 闪电电弧更新 ----
+                if (o.type === 'lightning_arc') {
+                    o.progress += o.speed;
+                    if (o.progress >= 1) {
+                        // 电弧到达目标后生成新的分支或消失
+                        if (Math.random() < 0.4 && o.branchCount > 0) {
+                            // 生成分支电弧
+                            o.branchCount--;
+                            const branchTargetX = o.targetX + rand(-100, 100);
+                            const branchTargetY = o.targetY + rand(50, 200);
+                            const segments = randInt(8, 14);
+                            const displacement = rand(20, 50);
+                            const branchPoints = generateLightningArc(o.targetX, o.targetY, branchTargetX, branchTargetY, segments, displacement);
+
+                            game.obstacles.push({
+                                type: 'lightning_arc',
+                                x: o.targetX,
+                                y: o.targetY,
+                                arcPoints: branchPoints,
+                                targetX: branchTargetX,
+                                targetY: branchTargetY,
+                                progress: 0,
+                                speed: rand(0.012, 0.025),
+                                life: 120,
+                                maxLife: 120,
+                                width: rand(1.5, 3),
+                                branchCount: 0,
+                                branches: [],
+                                color: '#66bbff',
+                                glow: '#99ddff',
+                                size: 10,
+                                hitRadius: 8
+                            });
+                        }
+                        spawnParticles(o.targetX, o.targetY, 15, '#66bbff', 3, 30);
+                        game.obstacles.splice(i, 1);
+                        continue;
+                    }
+
+                    // 动态重新生成电弧路径，产生闪烁效果
+                    if (Math.random() < 0.3) {
+                        const currentEndX = o.x + (o.targetX - o.x) * o.progress;
+                        const currentEndY = o.y + (o.targetY - o.y) * o.progress;
+                        const segments = randInt(8, 15);
+                        const displacement = rand(20, 60) * (1 - o.progress * 0.5);
+                        o.arcPoints = generateLightningArc(o.x, o.y, currentEndX, currentEndY, segments, displacement);
+                    }
+
+                    o.life--;
+                    if (o.life <= 0) {
+                        game.obstacles.splice(i, 1);
+                        continue;
+                    }
+                }
+
+                // ---- 球状闪电更新 ----
+                if (o.type === 'ball_lightning') {
+                    o.wanderTimer++;
+
+                    // 随机改变方向
+                    if (o.wanderTimer >= o.wanderInterval) {
+                        o.wanderTimer = 0;
+                        o.wanderInterval = randInt(20, 60);
+                        const newAngle = rand(0, Math.PI * 2);
+                        const newSpeed = rand(0.8, 2.5);
+                        o.vx = Math.cos(newAngle) * newSpeed;
+                        o.vy = Math.sin(newAngle) * newSpeed;
+                    }
+
+                    // 轻微向玩家方向吸引
+                    const toPlayerX = centerX - o.x;
+                    const toPlayerY = centerY - o.y;
+                    const toPlayerDist = Math.sqrt(toPlayerX * toPlayerX + toPlayerY * toPlayerY);
+                    if (toPlayerDist > 0) {
+                        o.vx += (toPlayerX / toPlayerDist) * 0.03;
+                        o.vy += (toPlayerY / toPlayerDist) * 0.03;
+                    }
+
+                    // 限制最大速度
+                    const spd = Math.sqrt(o.vx * o.vx + o.vy * o.vy);
+                    const maxSpd = 3.5;
+                    if (spd > maxSpd) {
+                        o.vx = (o.vx / spd) * maxSpd;
+                        o.vy = (o.vy / spd) * maxSpd;
+                    }
+
+                    o.x += o.vx;
+                    o.y += o.vy;
+                    o.pulsePhase += 0.15;
+
+                    // 记录轨迹用于绘制尾迹
+                    o.trail.push({ x: o.x, y: o.y, life: 20 });
+                    if (o.trail.length > 15) o.trail.shift();
+
+                    // 生成触手
+                    if (Math.random() < 0.4) {
+                        const tentacleAngle = rand(0, Math.PI * 2);
+                        const tentacleLen = rand(20, 60);
+                        const tentaclePoints = [];
+                        const segs = randInt(5, 10);
+                        for (let s = 0; s <= segs; s++) {
+                            const t = s / segs;
+                            const tx = o.x + Math.cos(tentacleAngle) * tentacleLen * t + rand(-8, 8);
+                            const ty = o.y + Math.sin(tentacleAngle) * tentacleLen * t + rand(-8, 8);
+                            tentaclePoints.push({ x: tx, y: ty });
+                        }
+                        o.tentacles.push({
+                            points: tentaclePoints,
+                            life: rand(10, 25),
+                            maxLife: 25,
+                            width: rand(0.5, 2)
+                        });
+                    }
+
+                    // 更新触手
+                    for (let t = o.tentacles.length - 1; t >= 0; t--) {
+                        o.tentacles[t].life--;
+                        if (o.tentacles[t].life <= 0) {
+                            o.tentacles.splice(t, 1);
+                        }
+                    }
+
+                    // 更新轨迹
+                    for (let t = o.trail.length - 1; t >= 0; t--) {
+                        o.trail[t].life--;
+                        if (o.trail[t].life <= 0) {
+                            o.trail.splice(t, 1);
+                        }
+                    }
+
+                    o.life--;
+                    if (o.life <= 0) {
+                        spawnParticles(o.x, o.y, 20, '#ffaa33', 4, 40);
+                        game.obstacles.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        // ==================== 摄像机 ====================
+        let camera = { x: 0, y: 0 };
+
+        // ==================== 更新逻辑 ====================
+        function update() {
+            if (!game.running || game.over) {
+                updateParticles();
+                updateFloatingTexts();
+                return;
+            }
+
+            if (audioCtx && audioCtx.state === 'running' && sourceNode && audioReady) {
+                try {
+                    const elapsed = audioCtx.currentTime - startTime;
+                    const loopDuration = 120;
+                    const loopPosition = (elapsed + game.musicStartOffset) % loopDuration;
+                    game.musicTime = loopPosition;
+
+                    // ====== 新的风事件驱动逻辑 ======
+                    // 从谱面触发风事件，而不是硬编码 triggerPoints
+                    while (game.windEventIndex < game.windEvents.length) {
+                        const event = game.windEvents[game.windEventIndex];
+                        // 用 loopPosition 检测，但更准确的是用 elapsed
+                        const eventTime = event.time + game.loopCount * loopDuration;
+
+                        if (elapsed >= eventTime - 0.05) {
+                            // 触发风事件
+                            applyWindEvent(event);
+                            game.windEventIndex++;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    // 循环播放：重置索引
+                    if (game.windEventIndex >= game.windEvents.length && loopPosition < 1.0) {
+                        game.windEventIndex = 0;
+                        game.loopCount++;
+                        spawnFloatingText('开启新周目', game.player.x + PLAYER_VISUAL_SIZE/2, game.player.y - 50, '#ffaa33', 56)
+                    }
+
+                } catch(e) {}
+            }
+
+            // ---- 玩家移动 ----
+            let dx = 0, dy = 0;
+            if (keys.ArrowUp) dy = -1;
+            if (keys.ArrowDown) dy = 1;
+            if (keys.ArrowLeft) dx = -1;
+            if (keys.ArrowRight) dx = 1;
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.707;
+                dy *= 0.707;
+            }
+
+            // 风推动
+            if (game.windActive && game.windTimer > 0) {
+                const wd = game.windDirection;
+                const baseWindSpeed = WIND_PUSH_SPEED * (game.windSpeedMultiplier || 1.0);  // 应用乘数
+                let steerX = 0, steerY = 0;
+                if (keys.ArrowUp) steerY = -1;
+                if (keys.ArrowDown) steerY = 1;
+                if (keys.ArrowLeft) steerX = -1;
+                if (keys.ArrowRight) steerX = 1;
+                
+                const windAngle = Math.atan2(wd.dy, wd.dx);
+                const playerAngle = Math.atan2(steerY, steerX);
+                let angleDiff = playerAngle - windAngle;
+                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                const speedMultiplier = 1 + Math.cos(angleDiff) * 0.5;
+                const turnForce = Math.sin(angleDiff) * 0.8;
+
+                game.player.x += wd.dx * baseWindSpeed * speedMultiplier
+                    + steerX * PLAYER_SPEED * 0.6
+                    + Math.cos(windAngle + turnForce) * 0.5;
+                game.player.y += wd.dy * baseWindSpeed * speedMultiplier
+                    + steerY * PLAYER_SPEED * 0.6
+                    + Math.sin(windAngle + turnForce) * 0.5;
+
+                game.windTimer--;
+                if (game.windTimer <= 0) {
+                    game.windActive = false;
+                }
+            } else {
+                game.player.x += dx * PLAYER_SPEED;
+                game.player.y += dy * PLAYER_SPEED;
+            }
+
+            // 击退衰减
+            game.player.x += game.player.vx;
+            game.player.y += game.player.vy;
+            game.player.vx *= 0.85;
+            game.player.vy *= 0.85;
+
+            // ---- 更新飞行距离 ----
+            const deltaY = game.lastY - game.player.y;
+            game.totalDistance += deltaY;
+            game.score = Math.floor(game.totalDistance);
+            if (deltaY > 0) {
+                const baseProb = 0.005 / Math.sqrt(game.totalDistance / 100 + 1);
+                if (Math.random() < baseProb) {
+                    spawnFloatingText(`✨ 宇宙大越步：${game.score}`,
+                        game.player.x, game.player.y - 100, '#FFD700', 28);
+
+                    const healAmount = Math.floor((100-game.lives)*Math.random());
+                    game.lives += healAmount;
+                    spawnFloatingText(`+${healAmount} hp`,
+                        game.player.x, game.player.y - 60, '#FF6B6B', 22);
+                }
+            }
+
+            // ---- 摄像机跟随 ----
+            const targetCamX = game.player.x - W * 0.5;
+            const targetCamY = game.lastY - H * 0.4;
+            game.lastY = game.player.y;
+            camera.x += (targetCamX - camera.x) * 0.08;
+            camera.y += (targetCamY - camera.y) * 0.08;
+
+            // ---- 屏幕效果衰减 ----
+            if (game.screenShake > 0) game.screenShake--;
+            if (game.flashRed > 0) game.flashRed--;
+            if (game.edgeGlow > 0) game.edgeGlow -= 0.02;
+
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            if (scoreDisplay) {
+                scoreDisplay.textContent = Math.floor(game.score);
+            }
+            const scoreDisplay1 = document.getElementById('scoreDisplay1');
+            if (scoreDisplay1) {
+                scoreDisplay1.textContent = Math.floor(game.score);
+            }
+
+
+            if (audioCtx && audioCtx.state === 'running' && dualFluxManager) {
+                // 2. 获取本帧应该生成的弹幕数量
+                const counts = dualFluxManager.getSpawnCounts();
+
+                // 3. 生成谐波弹幕 (电弧)
+                if (counts.harmonic > 0) {
+                    for (let i = 0; i < counts.harmonic; i++) {
+                        spawnHarmonicDanmaku();
+                    }
+                }
+
+                // 4. 生成打击乐弹幕 (球状闪电)
+                if (counts.percussive > 0) {
+                    for (let i = 0; i < counts.percussive; i++) {
+                        spawnPercussiveDanmaku();
+                    }
+                }
+
+            }
+            updateDanmaku();
+
+            // ---- 碰撞检测 ----
+            if (game.invincible > 0) game.invincible--;
+            const playerRadius = PLAYER_VISUAL_SIZE *0.8 / 2;
+            const cx = game.player.x + playerRadius;
+            const cy = game.player.y + playerRadius;
+
+            for (let i = game.obstacles.length - 1; i >= 0; i--) {
+                const o = game.obstacles[i];
+                let hit = false;
+
+                if (o.type === 'lightning_arc') {
+                    // 检测玩家与电弧路径的碰撞
+                    for (let j = 0; j < o.arcPoints.length - 1; j++) {
+                        const p1 = o.arcPoints[j];
+                        const p2 = o.arcPoints[j + 1];
+                        const dist = pointToSegmentDistance(cx, cy, p1.x, p1.y, p2.x, p2.y);
+                        if (dist < o.hitRadius + playerRadius * 0.6) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                } else if (o.type === 'ball_lightning') {
+                    // 球状闪电碰撞
+                    const ballDist = Math.sqrt((cx - o.x) ** 2 + (cy - o.y) ** 2);
+                    if (ballDist < o.hitRadius + playerRadius * 0.6) {
+                        hit = true;
+                    }
+                    // 触手碰撞
+                    if (!hit && o.tentacles) {
+                        for (const tentacle of o.tentacles) {
+                            for (let j = 0; j < tentacle.points.length - 1; j++) {
+                                const dist = pointToSegmentDistance(cx, cy, tentacle.points[j].x, tentacle.points[j].y, tentacle.points[j+1].x, tentacle.points[j+1].y);
+                                if (dist < 6 + playerRadius * 0.5) {
+                                    hit = true;
+                                    break;
+                                }
+                            }
+                            if (hit) break;
+                        }
+                    }
+                }
+
+                if (hit) {
+                    if (game.invincible === 0) {
+                        game.lives--;
+                        game.invincible = INVINCIBLE_FRAMES;
+                        triggerScreenShake();
+                        triggerFlashRed();
+
+                        const knockAngle = Math.atan2(
+                            game.player.y + PLAYER_VISUAL_SIZE/2 - o.y,
+                            game.player.x + PLAYER_VISUAL_SIZE/2 - o.x
+                        );
+                        game.player.vx = Math.cos(knockAngle) * KNOCKBACK_FORCE;
+                        game.player.vy = Math.sin(knockAngle) * KNOCKBACK_FORCE;
+
+                        spawnParticles(cx, cy, 40, '#4169E1', 6, 40);
+                        spawnFloatingText('直接电!', game.player.x + PLAYER_VISUAL_SIZE/2, game.player.y - 30, '#4169E1', 24);
+
+                        if (game.lives <= 0) {
+                            game.over = true;
+                            game.running = false;
+                            if (sourceNode) {
+                                try { sourceNode.stop(); } catch(e) {}
+                            }
+                            updateUI();
+                            return;
+                        }
+                    }
+
+                    if (o.type === 'ball_lightning') {
+                        spawnParticles(o.x, o.y, 15, '#ffaa33', 4, 30);
+                    } else {
+                        spawnParticles(o.x, o.y, 12, '#66bbff', 3, 25);
+                    }
+                    game.obstacles.splice(i, 1);
+                }
+            }
+
+            // ---- 清理远离的弹幕 ----
+            const MAX_DIST = 1200;
+            for (let i = game.obstacles.length - 1; i >= 0; i--) {
+                const o = game.obstacles[i];
+                const dx = o.x - game.player.x;
+                const dy = o.y - game.player.y;
+                if (dx * dx + dy * dy > MAX_DIST * MAX_DIST) {
+                    game.obstacles.splice(i, 1);
+                }
+            }
+            if (game.windTimer <= 0) {
+                game.windActive = false;
+                signals.forEach(s => s.classList.remove('on'));
+            }
+
+            game.danmakuCount = game.obstacles.length;
+            updateParticles();
+            updateFloatingTexts();
+            updateUI();
+        }
+
+        // 点到线段距离
+        function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len2 = dx * dx + dy * dy;
+            if (len2 === 0) return Math.sqrt((px - x1) ** 2 + (py - y1) ** 2);
+            let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+            t = Math.max(0, Math.min(1, t));
+            const projX = x1 + t * dx;
+            const projY = y1 + t * dy;
+            return Math.sqrt((px - projX) ** 2 + (py - projY) ** 2);
+        }
+
+        // ==================== 绘制 ====================
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+
+            let shakeX = 0, shakeY = 0;
+            if (game.screenShake > 0) {
+                shakeX = rand(-SCREEN_SHAKE_INTENSITY, SCREEN_SHAKE_INTENSITY);
+                shakeY = rand(-SCREEN_SHAKE_INTENSITY, SCREEN_SHAKE_INTENSITY);
+            }
+
+            ctx.save();
+            ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+            // ---- 无限网格 ----
+            ctx.strokeStyle = '#20273d';
+            ctx.lineWidth = 0.5;
+            const gridSize = 40;
+            const viewLeft = camera.x - 50;
+            const viewRight = camera.x + W + 50;
+            const viewTop = camera.y - 50;
+            const viewBottom = camera.y + H + 50;
+
+            for (let x = Math.floor(viewLeft / gridSize) * gridSize; x <= viewRight; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, viewTop);
+                ctx.lineTo(x, viewBottom);
+                ctx.stroke();
+            }
+            for (let y = Math.floor(viewTop / gridSize) * gridSize; y <= viewBottom; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(viewLeft, y);
+                ctx.lineTo(viewRight, y);
+                ctx.stroke();
+            }
+
+            // ---- 粒子 & 飘字 ----
+            drawParticles();
+            drawFloatingTexts();
+
+            // ---- 风特效 ----
+            if (game.windActive) {
+                const cx = game.player.x + PLAYER_VISUAL_SIZE/2;
+                const cy = game.player.y + PLAYER_VISUAL_SIZE/2;
+                spawnBoostCyclone(cx,cy)
+            }
+
+            // ---- 玩家 ----
+            if (playerGifCanvas) {
+                ctx.drawImage(
+                    playerGifCanvas,
+                    game.player.x,
+                    game.player.y,
+                    PLAYER_VISUAL_SIZE,
+                    PLAYER_VISUAL_SIZE
+                );
+            }else {
+                // 加载中的占位
+                ctx.fillStyle = '#72d0ff';
+                ctx.shadowColor = '#7fcaff';
+                ctx.shadowBlur = 20;
+                ctx.fillRect(game.player.x, game.player.y, PLAYER_VISUAL_SIZE, PLAYER_VISUAL_SIZE);
+                ctx.shadowBlur = 0;
+            }
+
+            // ---- 绘制闪电电弧 ----
+            for (let o of game.obstacles) {
+                if (o.type === 'lightning_arc') {
+                    drawLightningArc(o);
+                }
+            }
+
+            // ---- 绘制球状闪电 ----
+            for (let o of game.obstacles) {
+                if (o.type === 'ball_lightning') {
+                    drawBallLightning(o);
+                }
+            }
+
+
+            ctx.restore();
+
+            // ---- 红屏闪烁 ----
+            if (game.flashRed > 0) {
+                const alpha = game.flashRed / 20;
+                ctx.save();
+                ctx.fillStyle = `rgba(0, 0, 255, ${alpha * 0.3})`;
+                ctx.fillRect(0, 0, W, H);
+                ctx.strokeStyle = `rgba(173, 216, 230, ${alpha * 0.3})`;
+                ctx.lineWidth = 10;
+                ctx.strokeRect(5, 5, W - 10, H - 10);
+                ctx.restore();
+            }
+
+            // ---- 游戏结束 ----
+            if (game.over) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, W, H);
+
+                const boxWidth = 600;
+                const boxHeight = 450;
+                const boxX = (W - boxWidth) / 2;
+                const boxY = (H - boxHeight) / 2;
+
+                ctx.fillStyle = '#1a1f2f';
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 30;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 20);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.strokeStyle = '#5b6a92';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 20);
+                ctx.stroke();
+
+                if (playerImg.complete && playerImg.naturalWidth > 0) {
+                    const imgSize = 60;
+                    ctx.drawImage(playerImg, W/2 - 2.5*imgSize, boxY + 20, 5*imgSize, 5*imgSize);
+                }
+
+                ctx.fillStyle = '#f5e97b';
+                ctx.font = 'bold 32px "Segoe UI", system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`你已起飞：${Math.floor(game.score)}`, W/2, boxY + 370);
+
+                ctx.fillStyle = '#b9c8f0';
+                ctx.font = '16px "Segoe UI", system-ui, sans-serif';
+                ctx.fillText('按 空格键 重新开始', W/2, boxY + 410);
+            }
+        }
+
+        // ==================== 绘制逼真的闪电电弧 ====================
+        function drawLightningArc(o) {
+            if (!o.arcPoints || o.arcPoints.length < 2) return;
+
+            const alpha = Math.min(1, o.life / o.maxLife * 1.5);
+            const flicker = 0.7 + Math.random() * 0.3;
+            const currentAlpha = alpha * flicker;
+
+            // 主电弧 - 核心白光
+            ctx.save();
+            ctx.globalAlpha = currentAlpha;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = o.width;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.shadowColor = o.glow;
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.moveTo(o.arcPoints[0].x, o.arcPoints[0].y);
+            for (let i = 1; i < o.arcPoints.length; i++) {
+                ctx.lineTo(o.arcPoints[i].x, o.arcPoints[i].y);
+            }
+            ctx.stroke();
+
+            // 外层电弧 - 蓝色光晕
+            ctx.globalAlpha = currentAlpha * 0.6;
+            ctx.strokeStyle = o.color;
+            ctx.lineWidth = o.width * 3;
+            ctx.shadowColor = o.color;
+            ctx.shadowBlur = 30;
+            ctx.beginPath();
+            ctx.moveTo(o.arcPoints[0].x, o.arcPoints[0].y);
+            for (let i = 1; i < o.arcPoints.length; i++) {
+                ctx.lineTo(o.arcPoints[i].x, o.arcPoints[i].y);
+            }
+            ctx.stroke();
+
+            // 最外层扩散光晕
+            ctx.globalAlpha = currentAlpha * 0.2;
+            ctx.strokeStyle = '#aaddff';
+            ctx.lineWidth = o.width * 6;
+            ctx.shadowColor = '#aaddff';
+            ctx.shadowBlur = 50;
+            ctx.beginPath();
+            ctx.moveTo(o.arcPoints[0].x, o.arcPoints[0].y);
+            for (let i = 1; i < o.arcPoints.length; i++) {
+                ctx.lineTo(o.arcPoints[i].x, o.arcPoints[i].y);
+            }
+            ctx.stroke();
+
+            // 电弧节点亮点
+            ctx.globalAlpha = currentAlpha;
+            for (let i = 0; i < o.arcPoints.length; i += 2) {
+                const pt = o.arcPoints[i];
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#ffffff';
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, o.width * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        // ==================== 绘制逼真的球状闪电 ====================
+        function drawBallLightning(o) {
+            const alpha = Math.min(1, o.life / o.maxLife);
+            const pulse = Math.sin(o.pulsePhase) * 0.3 + 0.7;
+            const currentRadius = o.radius * pulse;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            // 绘制尾迹
+            for (let i = 0; i < o.trail.length; i++) {
+                const t = o.trail[i];
+                const trailAlpha = (t.life / 20) * alpha * 0.4;
+                const trailRadius = currentRadius * (t.life / 20) * 0.6;
+                ctx.globalAlpha = trailAlpha;
+                ctx.fillStyle = o.color;
+                ctx.shadowColor = o.glow;
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, trailRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 绘制触手
+            for (const tentacle of o.tentacles) {
+                const tAlpha = (tentacle.life / tentacle.maxLife) * alpha;
+                ctx.globalAlpha = tAlpha;
+                ctx.strokeStyle = '#ffcc44';
+                ctx.lineWidth = tentacle.width;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = '#ffdd66';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                if (tentacle.points.length > 0) {
+                    ctx.moveTo(tentacle.points[0].x, tentacle.points[0].y);
+                    for (let j = 1; j < tentacle.points.length; j++) {
+                        ctx.lineTo(tentacle.points[j].x, tentacle.points[j].y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            // 球体最外层光晕
+            ctx.globalAlpha = alpha * 0.15;
+            ctx.fillStyle = o.glow;
+            ctx.shadowColor = o.glow;
+            ctx.shadowBlur = 60;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, currentRadius * 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 球体外层光晕
+            ctx.globalAlpha = alpha * 0.3;
+            ctx.fillStyle = o.color;
+            ctx.shadowColor = o.color;
+            ctx.shadowBlur = 40;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, currentRadius * 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 球体主体
+            ctx.globalAlpha = alpha * 0.7;
+            const gradient = ctx.createRadialGradient(
+                o.x - currentRadius * 0.3, o.y - currentRadius * 0.3, 0,
+                o.x, o.y, currentRadius
+            );
+            gradient.addColorStop(0, '#ffffee');
+            gradient.addColorStop(0.3, '#ffdd55');
+            gradient.addColorStop(0.7, '#ffaa22');
+            gradient.addColorStop(1, '#cc6600');
+            ctx.fillStyle = gradient;
+            ctx.shadowColor = '#ffaa33';
+            ctx.shadowBlur = 25;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, currentRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 内部电弧纹理
+            ctx.globalAlpha = alpha * 0.5;
+            ctx.strokeStyle = '#ffffaa';
+            ctx.lineWidth = 1;
+            ctx.shadowColor = '#ffffaa';
+            ctx.shadowBlur = 8;
+            for (let i = 0; i < 3; i++) {
+                const angle1 = o.pulsePhase + i * Math.PI * 2 / 3;
+                const angle2 = angle1 + rand(-0.5, 0.5);
+                ctx.beginPath();
+                ctx.moveTo(
+                    o.x + Math.cos(angle1) * currentRadius * 0.3,
+                    o.y + Math.sin(angle1) * currentRadius * 0.3
+                );
+                ctx.lineTo(
+                    o.x + Math.cos(angle2) * currentRadius * 0.8,
+                    o.y + Math.sin(angle2) * currentRadius * 0.8
+                );
+                ctx.stroke();
+            }
+
+            // 高光点
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(
+                o.x - currentRadius * 0.25,
+                o.y - currentRadius * 0.25,
+                currentRadius * 0.25,
+                0, Math.PI * 2
+            );
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // ==================== UI更新 ====================
+        function updateUI() {
+            livesDisplay.innerText = game.lives;
+            updateHealthUI();
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            if (scoreDisplay) {
+                const newScore = Math.floor(game.score);
+                if (parseInt(scoreDisplay.textContent) !== newScore) {
+                    scoreDisplay.textContent = newScore;
+                    scoreDisplay.classList.remove('pop');
+                    // 强制回流以重启动画
+                    void scoreDisplay.offsetWidth;
+                    scoreDisplay.classList.add('pop');
+                }
+            }
+            const scoreDisplay1 = document.getElementById('scoreDisplay1');
+            if (scoreDisplay1) {
+                const newScore = Math.floor(game.score);
+                if (parseInt(scoreDisplay1.textContent) !== newScore) {
+                    scoreDisplay1.textContent = newScore;
+                    scoreDisplay1.classList.remove('pop');
+                    // 强制回流以重启动画
+                    void scoreDisplay1.offsetWidth;
+                    scoreDisplay1.classList.add('pop');
+                }
+            }
+        }
+
+        // ==================== 游戏循环 ====================
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        function handleSpaceKey() {
+            if (audioLoaded && audioReady) {
+                resetGame();
+            } else {
+                if (!audioLoaded) {
+                    loadAudio();
+                } else if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(e => {});
+                }
+            }
+        }
+
+        // ==================== 键盘事件 ====================
+        document.addEventListener('keydown', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                keys[e.key] = true;
+            }
+            if (e.key === ' ') {
+                e.preventDefault();
+                handleSpaceKey();
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                keys[e.key] = false;
+            }
+        });
+
+        // ==================== 加载音频 ====================
+        // 在 audioLoaded 相关的代码中添加
+        async function loadChart() {
+            try {
+                const response = await fetch('wind_chart.json');
+                const chart = await response.json();
+                game.windEvents = chart.wind_events;
+                game.windEventIndex = 0;
+                console.log(`✅ 加载 ${game.windEvents.length} 个风事件`);
+                return true;
+            } catch(e) {
+                console.warn('⚠️ 未找到谱面，使用硬编码触发点');
+                return false;
+            }
+        }
+        async function loadAudio() {
+            try {
+                await loadChart();
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const response = await fetch('song.txt');
+                let base64Data = await response.text();
+                base64Data = base64Data.trim();
+                if (base64Data.includes('base64,')) {
+                    base64Data = base64Data.split('base64,')[1];
+                }
+                const binaryString = atob(base64Data);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                audioBuffer = await audioCtx.decodeAudioData(bytes.buffer);
+                audioLoaded = true;
+                audioReady = true;
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+                resetGame();
+            } catch (err) {
+                console.error('音频加载失败:', err);
+                audioLoaded = true;
+                audioReady = true;
+                resetGame();
+            }
+        }
+
+        // ==================== 初始化 ====================
+        function init() {
+            // 显示上传界面
+            uploadOverlay.classList.remove('hidden');
+
+            const idx = randInt(0, 3);
+            game.nextDir = { ...DIRS[idx] };
+            updateNextDirUI();
+
+            // 点击 canvas 也可以唤醒音频
+            document.addEventListener('click', function onFirstClick() {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(e => {});
+                }
+            }, { once: true });
+            
+
+            loop();
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>
